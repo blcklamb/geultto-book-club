@@ -9,7 +9,7 @@
     "lint": "eslint src supabase --max-warnings=0",
     "test": "vitest",
     "test:run": "vitest run",
-    "test:db": "node scripts/test-highlight-db.mjs && node scripts/test-year-review-db.mjs"
+    "test:db": "node scripts/test-highlight-db.mjs && node scripts/test-year-review-db.mjs && node scripts/test-cohort-vote-db.mjs"
   },
   "dependencies": {
     "@radix-ui/react-avatar": "^1.1.11",
