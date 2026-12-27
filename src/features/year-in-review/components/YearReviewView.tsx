@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Star } from "lucide-react";
+import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { BookThumb } from "@/features/book-stage/BookThumb";
 import { cn } from "@/lib/utils";
@@ -44,7 +45,6 @@ export function YearReviewView({ data, members, own, limit = 3 }: { data: Data; 
   const [busy, setBusy] = useState(false);
   const [loadingMessageIndex, setLoadingMessageIndex] = useState(0);
   const [message, setMessage] = useState("");
-  const [cartMessage, setCartMessage] = useState("");
 
   useEffect(() => {
     if (!busy) return;
@@ -71,12 +71,14 @@ export function YearReviewView({ data, members, own, limit = 3 }: { data: Data; 
     finally { setBusy(false); }
   }
   async function addRecommendationToCart(item: Recommendation) {
-    setCartMessage("");
+    const id = `cohort-cart-${item.title}-${item.author}`;
+    toast.loading("후보에 담는 중…", { id });
     try {
       const response = await fetch("/api/cohort-vote", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ action: "cart", title: item.title, author: item.author, thumbnailUrl: item.thumbnailUrl, bookUrl: item.bookUrl }) });
       const result = await response.json();
-      setCartMessage(response.ok ? `「${item.title}」을 6기 발제 후보에 담았습니다.` : result.message ?? "후보에 담지 못했습니다.");
-    } catch { setCartMessage("후보에 담지 못했습니다."); }
+      if (response.ok) toast.success(`『${item.title}』을(를) 6기 발제 후보에 담았습니다.`, { id });
+      else toast.error(result.message ?? "후보에 담지 못했습니다.", { id });
+    } catch { toast.error("후보에 담지 못했습니다. 잠시 후 다시 시도해 주세요.", { id }); }
   }
 
   const yearHref = (year: number) => own ? `/year-in-review?year=${year}` : `/year-in-review/${data.user.id}?year=${year}`;
@@ -152,7 +154,6 @@ export function YearReviewView({ data, members, own, limit = 3 }: { data: Data; 
           <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">{own ? <button type="button" className={cn(linkClass, "font-semibold")} onClick={() => addRecommendationToCart(item)}>6기 발제 후보에 담기</button> : null}{item.bookUrl ? <a href={item.bookUrl} target="_blank" rel="noopener noreferrer" className={linkClass}>책 정보</a> : null}</div>
         </div>
       </article>)}</div> : <p className="mt-6 text-sm text-muted-foreground">아직 추천 도서가 없습니다.</p>}
-      {cartMessage ? <p role="status" className="mt-4 text-sm text-primary">{cartMessage}</p> : null}
     </section>
 
     {otherMembers?.length ? <section className="mt-12 border-t border-border pt-8">
