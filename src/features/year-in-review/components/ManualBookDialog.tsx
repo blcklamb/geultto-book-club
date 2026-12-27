@@ -66,9 +66,10 @@ export function ManualBookDialog({ book, onSaved }: { book?: YearBook; onSaved: 
     if (!form.title.trim() || !/^\d{4}-\d{2}-\d{2}$/.test(form.finished_on) || form.one_line_review.length > 200) { setError("제목, 완독일, 한줄평을 확인해 주세요."); return; }
     setBusy(true); setError("");
     try {
+      // 수정 화면은 ISBN과 출판사를 불러오지 않으므로, 저장된 값을 지우지 않게 요청에서 뺀다.
       const response = await fetch(book?.manualId ? `/api/year-in-review/books/${book.manualId}` : "/api/year-in-review/books", {
         method: book?.manualId ? "PATCH" : "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ ...form, author: form.author || null, genre: form.genre || null, rating: form.rating ? Number(form.rating) : null, one_line_review: form.one_line_review || null, isbn: form.isbn || null, publisher: form.publisher || null, thumbnail_url: form.thumbnail_url || null, book_url: form.book_url || null }),
+        body: JSON.stringify({ ...form, author: form.author || null, genre: form.genre || null, rating: form.rating ? Number(form.rating) : null, one_line_review: form.one_line_review || null, isbn: book?.manualId ? undefined : form.isbn || null, publisher: book?.manualId ? undefined : form.publisher || null, thumbnail_url: form.thumbnail_url || null, book_url: form.book_url || null }),
       });
       if (!response.ok) throw new Error();
       setOpen(false); onSaved();

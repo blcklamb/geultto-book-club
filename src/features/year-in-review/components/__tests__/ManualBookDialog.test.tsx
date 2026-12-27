@@ -33,4 +33,21 @@ describe("ManualBookDialog", () => {
     await user.click(screen.getByRole("button", { name: "직접 입력" }));
     expect(screen.getByRole("textbox", { name: "제목 *" })).toBeInTheDocument();
   });
+
+  it("does not overwrite the saved isbn and publisher when editing a record", async () => {
+    const fetcher = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ book: {} }) });
+    vi.stubGlobal("fetch", fetcher);
+    const saved = vi.fn(); const user = userEvent.setup();
+    const id = "11111111-1111-4111-8111-111111111111";
+    render(<ManualBookDialog onSaved={saved} book={{ id, manualId: id, source: "manual", title: "소년이 온다", author: "한강", genre: "문학", finishedOn: "2026-01-12", rating: 4, oneLineReview: null, thumbnailUrl: null, bookUrl: null, reviewIds: [] }} />);
+    await user.click(screen.getByRole("button", { name: "수정" }));
+    await user.selectOptions(screen.getByRole("combobox", { name: "별점" }), "5");
+    await user.click(screen.getByRole("button", { name: "저장" }));
+    await waitFor(() => expect(saved).toHaveBeenCalledOnce());
+    expect(fetcher.mock.calls[0][0]).toBe(`/api/year-in-review/books/${id}`);
+    const body = JSON.parse(fetcher.mock.calls[0][1].body);
+    expect(body).toMatchObject({ title: "소년이 온다", rating: 5 });
+    expect(body).not.toHaveProperty("isbn");
+    expect(body).not.toHaveProperty("publisher");
+  });
 });
