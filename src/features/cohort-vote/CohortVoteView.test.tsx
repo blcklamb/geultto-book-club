@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { CohortVoteView } from "./CohortVoteView";
 
@@ -201,6 +201,79 @@ describe("CohortVoteView notes", () => {
       current = voting("44444444-4444-4444-8444-444444444444", "새");
       expect(await screen.findByRole("checkbox", { name: "새 책 0 선택" }, { timeout: 4000 })).not.toBeChecked();
       expect(screen.getByText("0/6권 선택")).toBeInTheDocument();
+    });
+  });
+
+  describe("participant selection", () => {
+    const people = [{ id: "user-a", nickname: "하늘" }, { id: "user-b", nickname: "도윤" }, { id: "user-c", nickname: "지우" }];
+    const dataWith = (memberIds: string[]) => ({
+      election: { id: "22222222-2222-4222-8222-222222222222", status: "setup", nomination_deadline: "2099-01-01T01:00:00Z", vote_starts_at: null, current_round: 0, selected_ids: [], schedule_registered_at: null },
+      userId: "admin", admin: true, member: false, membersCount: memberIds.length, memberIds, users: people,
+      candidates: [], nominations: [], notes: [], cart: [], ballot: [], activeRound: null,
+    });
+    const response = (body: unknown, ok = true) => ({ ok, json: async () => body });
+
+    it("keeps every participant when several are toggled before the first save finishes", async () => {
+      let saved: string[] = [];
+      const waiting: Array<() => void> = [];
+      vi.stubGlobal("fetch", vi.fn(async (_input: string, options?: RequestInit) => {
+        if (options?.method !== "POST") return response(dataWith(saved));
+        const { userIds } = JSON.parse(String(options.body)) as { userIds: string[] };
+        await new Promise<void>((resolve) => waiting.push(resolve));
+        saved = userIds;
+        return response({ ok: true });
+      }));
+      const user = userEvent.setup();
+      render(<CohortVoteView />);
+      await user.click(await screen.findByRole("button", { name: "운영 설정" }));
+      await user.click(screen.getByRole("checkbox", { name: "하늘" }));
+      await user.click(screen.getByRole("checkbox", { name: "도윤" }));
+      await user.click(screen.getByRole("checkbox", { name: "지우" }));
+      await user.click(screen.getByRole("checkbox", { name: "도윤" }));
+      expect(screen.getByRole("checkbox", { name: "하늘" })).toBeChecked();
+      expect(screen.getByRole("checkbox", { name: "도윤" })).not.toBeChecked();
+      expect(waiting).toHaveLength(1);
+      waiting[0]();
+      await waitFor(() => expect(waiting).toHaveLength(2));
+      waiting[1]();
+      await waitFor(() => expect(saved).toEqual(["user-a", "user-c"]));
+      expect(await screen.findByText("2명 선택")).toBeInTheDocument();
+    });
+
+    it("returns to the saved list when a save fails", async () => {
+      vi.stubGlobal("fetch", vi.fn(async (_input: string, options?: RequestInit) => options?.method === "POST"
+        ? response({ message: "승인된 회원만 지정할 수 있습니다." }, false) : response(dataWith(["user-b"]))));
+      const user = userEvent.setup();
+      render(<CohortVoteView />);
+      await user.click(await screen.findByRole("button", { name: "운영 설정" }));
+      await user.click(screen.getByRole("checkbox", { name: "하늘" }));
+      await waitFor(() => expect(screen.getByRole("checkbox", { name: "하늘" })).not.toBeChecked());
+      expect(screen.getByRole("checkbox", { name: "도윤" })).toBeChecked();
+    });
+
+    it("ignores a slow poll that started before a newer refresh", async () => {
+      let saved: string[] = [];
+      let gets = 0;
+      let finishSlowPoll = () => {};
+      vi.stubGlobal("fetch", vi.fn(async (_input: string, options?: RequestInit) => {
+        if (options?.method === "POST") {
+          saved = (JSON.parse(String(options.body)) as { userIds: string[] }).userIds;
+          return response({ ok: true });
+        }
+        gets += 1;
+        const snapshot = dataWith(saved);
+        if (gets === 2) await new Promise<void>((resolve) => { finishSlowPoll = resolve; });
+        return response(snapshot);
+      }));
+      const user = userEvent.setup();
+      render(<CohortVoteView />);
+      await user.click(await screen.findByRole("button", { name: "운영 설정" }));
+      await waitFor(() => expect(gets).toBe(2), { timeout: 3000 });
+      await user.click(screen.getByRole("checkbox", { name: "하늘" }));
+      await screen.findByText("1명 선택");
+      await waitFor(() => expect(gets).toBeGreaterThanOrEqual(3));
+      await act(async () => { finishSlowPoll(); });
+      expect(screen.getByRole("checkbox", { name: "하늘" })).toBeChecked();
     });
   });
 });

@@ -43,16 +43,24 @@ export function CohortVoteView() {
   const roundRef = useRef<string | null>(null);
   const previousStatus = useRef<string | null>(null);
   const lastLoadError = useRef("");
+  const refreshCount = useRef(0);
+  const appliedRefresh = useRef(0);
+  const [memberDraft, setMemberDraft] = useState<string[] | null>(null);
+  const memberDraftRef = useRef<string[] | null>(null);
   const canvasRef = useRef<HTMLDivElement>(null);
   const noteInputRef = useRef<HTMLTextAreaElement>(null);
   const noteTriggerRef = useRef<HTMLButtonElement>(null);
   const dragRef = useRef<{ kind: "candidate" | "note"; id: string; x: number; y: number; px: number; py: number } | null>(null);
 
   const refresh = useCallback(async () => {
+    const order = ++refreshCount.current;
     try {
       const res = await fetch("/api/cohort-vote", { cache: "no-store" });
       const next = await res.json() as Data & { message?: string };
       if (!res.ok) throw new Error(next.message || "정보를 불러오지 못했습니다.");
+      // 먼저 시작한 조회가 늦게 끝나면 이전 상태로 되돌아가므로 버린다.
+      if (order < appliedRefresh.current) return;
+      appliedRefresh.current = order;
       setData(next);
       lastLoadError.current = "";
       // 초기화 뒤 새로 만든 투표도 0회차에서 시작하므로 투표 id까지 함께 비교한다.
@@ -112,6 +120,20 @@ export function CohortVoteView() {
   async function runAdminAction(action: string, confirmation?: string) {
     if (confirmation && !window.confirm(confirmation)) return;
     if (await send(action)) setSettingsOpen(false);
+  }
+  // 명단 전체를 교체하는 요청이라 한 번에 하나씩 보내고, 그 사이 바뀐 선택은 마지막 상태로 이어서 저장한다.
+  async function toggleMember(userId: string) {
+    const saving = memberDraftRef.current !== null;
+    const current = memberDraftRef.current ?? data?.memberIds ?? [];
+    const update = (next: string[] | null) => { memberDraftRef.current = next; setMemberDraft(next); };
+    update(current.includes(userId) ? current.filter((id) => id !== userId) : [...current, userId]);
+    if (saving) return;
+    let sent: string[] | null = null;
+    while (memberDraftRef.current !== sent) {
+      sent = memberDraftRef.current;
+      if (!await send("members", { userIds: sent })) break;
+    }
+    update(null);
   }
   async function resetElection(electionId: string) {
     if (!await send("reset", { electionId })) return;
@@ -206,7 +228,8 @@ export function CohortVoteView() {
   const round = data?.activeRound;
   const canVote = data?.member && round && ((election?.status === "voting" && round.round === 0) || (election?.status === "runoff" && round.round > 0));
   const canEditNomination = election?.status === "setup";
-  const canStartVote = election?.status === "setup" && candidates.length >= 6 && (data?.membersCount ?? 0) > 0;
+  const memberIds = memberDraft ?? data?.memberIds ?? [];
+  const canStartVote = election?.status === "setup" && memberDraft === null && candidates.length >= 6 && (data?.membersCount ?? 0) > 0;
   return <main className="mx-auto flex h-dvh max-w-[1600px] flex-col overflow-hidden px-4 py-5 md:px-8">
     <header className="mb-4 flex flex-wrap items-end justify-between gap-4">
       <div><Link href="/" className="inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronLeft className="size-4" aria-hidden="true" />홈</Link><h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">6기 투표</h1></div>
@@ -293,11 +316,11 @@ export function CohortVoteView() {
         {data?.admin && !election && <div className="space-y-4 py-2"><p className="text-sm leading-6 text-muted-foreground">6기 투표를 만들면 참여자를 지정하고 책을 발제할 수 있습니다. 발제 마감은 투표를 시작할 때 이루어집니다.</p><Button type="button" disabled={busy} onClick={() => void runAdminAction("create")}>6기 투표 만들기</Button></div>}
         {data?.admin && election?.status === "setup" && <div className="space-y-6 py-2">
           <section aria-labelledby="members-heading">
-            <div className="flex items-baseline justify-between gap-3"><h3 id="members-heading" className="font-semibold">6기 참여자</h3><span className="text-sm tabular-nums text-muted-foreground">{data.membersCount ?? 0}명 선택</span></div>
+            <div className="flex items-baseline justify-between gap-3"><h3 id="members-heading" className="font-semibold">6기 참여자</h3><span className="text-sm tabular-nums text-muted-foreground">{memberIds.length}명 선택</span></div>
             <p className="mt-1 text-sm text-muted-foreground">투표를 시작하면 참여자 명단이 확정됩니다.</p>
-            <div className="mt-3 max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border p-2">{data.users?.map((item) => <label key={item.id} className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-muted focus-within:ring-2 focus-within:ring-ring"><input type="checkbox" name="cohortMembers" checked={data.memberIds?.includes(item.id) ?? false} onChange={() => void send("members", { userIds: data.memberIds?.includes(item.id) ? data.memberIds?.filter((id) => id !== item.id) : [...(data.memberIds ?? []), item.id] })} className="size-4 accent-primary" />{item.nickname}</label>)}</div>
+            <div className="mt-3 max-h-48 space-y-1 overflow-y-auto rounded-lg border border-border p-2">{data.users?.map((item) => <label key={item.id} className="flex cursor-pointer items-center gap-3 rounded-md px-3 py-2 text-sm hover:bg-muted focus-within:ring-2 focus-within:ring-ring"><input type="checkbox" name="cohortMembers" checked={memberIds.includes(item.id)} onChange={() => void toggleMember(item.id)} className="size-4 accent-primary" />{item.nickname}</label>)}</div>
           </section>
-          <section aria-labelledby="start-heading" className="border-t border-border pt-5"><h3 id="start-heading" className="font-semibold">투표 시작</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">후보 {candidates.length}권 · 참여자 {data.membersCount ?? 0}명. 시작과 동시에 발제를 마감하고 책을 분야별로 정렬합니다.</p><Button type="button" className="mt-4 w-full" disabled={busy || !canStartVote} onClick={() => void runAdminAction("startVote", "발제를 마감하고 투표를 시작할까요? 시작 후에는 참여자 명단과 발제를 바꿀 수 없습니다.")}>투표 시작</Button>{!canStartVote && <p className="mt-2 text-xs text-muted-foreground">후보 6권 이상과 참여자 1명 이상이 필요합니다.</p>}</section>
+          <section aria-labelledby="start-heading" className="border-t border-border pt-5"><h3 id="start-heading" className="font-semibold">투표 시작</h3><p className="mt-1 text-sm leading-6 text-muted-foreground">후보 {candidates.length}권 · 참여자 {memberIds.length}명. 시작과 동시에 발제를 마감하고 책을 분야별로 정렬합니다.</p><Button type="button" className="mt-4 w-full" disabled={busy || !canStartVote} onClick={() => void runAdminAction("startVote", "발제를 마감하고 투표를 시작할까요? 시작 후에는 참여자 명단과 발제를 바꿀 수 없습니다.")}>투표 시작</Button>{!canStartVote && memberDraft === null && <p className="mt-2 text-xs text-muted-foreground">후보 6권 이상과 참여자 1명 이상이 필요합니다.</p>}</section>
         </div>}
         {data?.admin && (election?.status === "voting" || election?.status === "runoff") && <div className="space-y-5 py-2"><div className="rounded-lg bg-muted p-4"><p className="text-sm text-muted-foreground">실시간 참여 현황</p><p className="mt-1 text-xl font-semibold tabular-nums">{data.turnout ?? 0}/{data.membersCount ?? 0}명 완료</p></div>{data.participation && <details className="rounded-lg border border-border p-4 text-sm"><summary className="cursor-pointer font-medium">회원별 제출 여부 확인</summary><ul className="mt-3 space-y-2">{data.participation.map((item) => <li key={item.userId} className="flex justify-between gap-3"><span>{data.users?.find((user) => user.id === item.userId)?.nickname ?? "회원"}</span><span className="text-muted-foreground">{item.voted ? "제출" : "대기"}</span></li>)}</ul></details>}<Button type="button" className="w-full" variant="outline" disabled={busy} onClick={() => void runAdminAction(election.status === "voting" ? "close" : "closeRunoff", "투표를 종료할까요? 종료 후에는 회원이 선택을 수정할 수 없습니다.")}>{election.status === "voting" ? "본투표 종료" : "결선 종료"}</Button></div>}
         {data?.admin && (election?.status === "closed" || election?.status === "final") && <div className="space-y-4 py-2"><p className="text-sm leading-6 text-muted-foreground">{election.status === "closed" ? "동점 후보의 결선 투표가 필요합니다." : "결과 화면에서 순위를 공개하고 선정 도서의 일정을 등록할 수 있습니다."}</p><Button type="button" onClick={() => { setSettingsOpen(false); goToView("results"); }}>결과 화면 보기</Button></div>}
