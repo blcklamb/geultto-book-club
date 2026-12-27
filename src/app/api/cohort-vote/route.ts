@@ -58,7 +58,15 @@ export async function GET() {
     const mainRound = rounds.find((item) => item.round === 0);
     const counts = mainRound && election.status !== "voting" && election.status !== "setup" ? await tally(db, electionId, 0, candidates.map((item) => item.id)) : [];
     const groups = rankGroups(counts).map((group) => ({ ...group, ids: group.ids.filter((id) => (election.selected_ids ?? []).includes(id)) })).filter((group) => group.ids.length).reverse();
-    return NextResponse.json({ election, userId: user.id, admin, member, users, memberIds: admin ? members.map((item) => item.user_id) : undefined, membersCount: members.length, participation, candidates, nominations: nominationsRes.data ?? [], nominatorColors: Object.fromEntries((colorsRes.data ?? []).map((item) => [item.user_id, item.color])), notes: notesRes.data ?? [], cart: cartRes.data ?? [], ballot: ballot?.candidate_ids ?? [], turnout, activeRound, cutoffCandidates: election.cutoff_candidates, revealedGroups: groups.slice(0, election.reveal_step), revealable: groups.length > election.reveal_step, results: election.status === "voting" || election.status === "setup" ? [] : counts.filter((item) => groups.slice(0, election.reveal_step).some((group) => group.ids.includes(item.id))) });
+    const revealed = groups.slice(0, election.reveal_step);
+    // 공개 전 당선작을 알 수 있는 열은 응답에 넣지 않는다. 전체 선정 목록은 일정을 등록하는 운영자만 받는다.
+    const visibleElection = {
+      id: election.id, status: election.status, nomination_deadline: election.nomination_deadline,
+      vote_starts_at: election.vote_starts_at, current_round: election.current_round, reveal_step: election.reveal_step,
+      schedule_registered_at: election.schedule_registered_at,
+      selected_ids: admin ? election.selected_ids : revealed.flatMap((group) => group.ids),
+    };
+    return NextResponse.json({ election: visibleElection, userId: user.id, admin, member, users, memberIds: admin ? members.map((item) => item.user_id) : undefined, membersCount: members.length, participation, candidates, nominations: nominationsRes.data ?? [], nominatorColors: Object.fromEntries((colorsRes.data ?? []).map((item) => [item.user_id, item.color])), notes: notesRes.data ?? [], cart: cartRes.data ?? [], ballot: ballot?.candidate_ids ?? [], turnout, activeRound, cutoffCandidates: election.cutoff_candidates, revealedGroups: revealed, revealable: groups.length > election.reveal_step, results: election.status === "voting" || election.status === "setup" ? [] : counts.filter((item) => revealed.some((group) => group.ids.includes(item.id))) });
   } catch (error) { console.error("cohort vote GET", error); return fail("투표 정보를 불러오지 못했습니다.", 500); }
 }
 
