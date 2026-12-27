@@ -2,7 +2,7 @@
 
 ## 배포 준비
 
-저장소 루트에서 `supabase db push`로 `202612120000_cohort_book_vote.sql`부터 `202612120700_cohort_vote_reset.sql`까지의 마이그레이션을 적용해 주세요. 배포 환경의 서버 전용 환경 변수 `COHORT_VOTE_HMAC_SECRET`에는 `openssl rand -hex 32`로 만든 값을 설정해 주세요. 이 값은 브라우저 환경 변수에 넣지 마세요. 기존 값이 투표나 결선 중 바뀌면 회원이 자신의 투표를 찾아 수정할 수 없고 중복 투표를 막을 수 없습니다.
+저장소 루트에서 `supabase db push`로 `202612120000_cohort_book_vote.sql`부터 `202612120800_cohort_board_active_members.sql`까지의 마이그레이션을 적용해 주세요. 배포 환경의 서버 전용 환경 변수 `COHORT_VOTE_HMAC_SECRET`에는 `openssl rand -hex 32`로 만든 값을 설정해 주세요. 이 값은 브라우저 환경 변수에 넣지 마세요. 기존 값이 투표나 결선 중 바뀌면 회원이 자신의 투표를 찾아 수정할 수 없고 중복 투표를 막을 수 없습니다.
 
 ## 운영 순서
 

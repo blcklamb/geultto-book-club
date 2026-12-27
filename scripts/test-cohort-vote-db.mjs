@@ -105,6 +105,29 @@ try { await db.query("select public.delete_cohort_nomination($1,$2,$3)", [editEl
 check(denied, "nomination edits must stop after voting starts");
 
 await db.exec(fs.readFileSync(root + "/supabase/migrations/202612120700_cohort_vote_reset.sql", "utf8"));
+await db.exec(fs.readFileSync(root + "/supabase/migrations/202612120800_cohort_board_active_members.sql", "utf8"));
+const boardTables = ["cohort_book_candidates", "cohort_book_nominations", "cohort_canvas_notes"];
+const boardAccess = async (userId) => {
+  await db.query("select set_config('request.jwt.claim.sub',$1,false)", [userId]);
+  await db.exec("set role authenticated");
+  const visible = [];
+  for (const table of boardTables) visible.push((await db.query(`select 1 from public.${table} where election_id=$1`, [election])).rows.length > 0);
+  await db.exec("reset role; select set_config('request.jwt.claim.sub','',false);");
+  return visible;
+};
+const setUser = (id, role, deactivated) => db.query("update public.users set role=$2, is_deactivated=$3 where id=$1", [id, role, deactivated]);
+check((await boardAccess(member)).every(Boolean), "active member must read the whole board");
+check(!(await boardAccess(outsider)).some(Boolean), "member outside the election must not read the board");
+await setUser(member, "member", true);
+check(!(await boardAccess(member)).some(Boolean), "deactivated participant must not read the board");
+await setUser(member, "pending", false);
+check(!(await boardAccess(member)).some(Boolean), "participant demoted to pending must not read the board");
+await setUser(member, "member", false);
+await setUser(outsider, "admin", false);
+check((await boardAccess(outsider)).every(Boolean), "active administrator must read the board without membership");
+await setUser(outsider, "admin", true);
+check(!(await boardAccess(outsider)).some(Boolean), "deactivated administrator must not read the board");
+await setUser(outsider, "member", false);
 const electionTables = ["cohort_election_members", "cohort_book_cart", "cohort_book_candidates", "cohort_book_nominations", "cohort_nominator_colors", "cohort_canvas_notes", "cohort_vote_rounds", "cohort_vote_ballots"];
 const countRows = async (table, id) => (await db.query(`select count(*)::int as count from public.${table} where election_id=$1`, [id])).rows[0].count;
 await db.query("insert into public.cohort_book_cart(election_id,user_id,book_key,title,author) values($1,$2,'cart','담은 책','저자')", [editElection, member]);
