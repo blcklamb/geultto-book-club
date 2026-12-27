@@ -5,11 +5,13 @@ import { createPortal } from "react-dom";
 import Link from "next/link";
 import Image from "next/image";
 import { toast } from "sonner";
-import { MessageSquarePlus, Settings2, StickyNote, Trash2, X } from "lucide-react";
+import { ChevronLeft, GripVertical, MessageSquarePlus, Settings2, StickyNote, Trash2, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { BookThumb } from "@/features/book-stage/BookThumb";
+import { cn } from "@/lib/utils";
 import { GENRES } from "./lib";
 import { KakaoBookPicker } from "./KakaoBookPicker";
 import { CohortBallotPanel, CohortResultsPanel } from "./CohortVotePanels";
@@ -197,60 +199,59 @@ export function CohortVoteView() {
   const canEditNomination = election?.status === "setup";
   const canStartVote = election?.status === "setup" && candidates.length >= 6 && (data?.membersCount ?? 0) > 0;
   return <main className="mx-auto flex h-dvh max-w-[1600px] flex-col overflow-hidden px-4 py-5 md:px-8">
-    <header className="mb-6 flex flex-wrap items-end justify-between gap-4">
-      <div><Link href="/" className="text-sm text-muted-foreground hover:text-foreground">← 홈</Link><h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">6기 투표</h1></div>
+    <header className="mb-4 flex flex-wrap items-end justify-between gap-4">
+      <div><Link href="/" className="inline-flex items-center gap-1 rounded-sm text-sm text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"><ChevronLeft className="size-4" aria-hidden="true" />홈</Link><h1 className="mt-2 text-3xl font-semibold tracking-tight md:text-4xl">6기 투표</h1></div>
       <div className="flex items-center gap-2">
         {data?.member && election?.status === "setup" && <Button type="button" onClick={() => { setEditingCandidateId(null); setNominationOpen(true); }}>발제 등록하기</Button>}
         {data?.admin && <Button type="button" variant="outline" size="icon" aria-label="운영 설정" title="운영 설정" onClick={() => setSettingsOpen(true)}><Settings2 aria-hidden="true" /></Button>}
       </div>
     </header>
-    {!data && <p role="status" className="py-20 text-center text-muted-foreground">책장을 여는 중…</p>}
-    {data && !election && <section className="rounded-xl border border-border bg-card p-8"><h2 className="text-xl font-semibold">아직 6기 투표가 열리지 않았습니다.</h2>{data.admin && <p className="mt-2 text-sm text-muted-foreground">상단 설정에서 투표를 만들 수 있습니다.</p>}</section>}
-    {data && election && !data.member && !data.admin && <p className="rounded-xl border border-border bg-card p-8">6기 참여자로 지정된 회원만 이 공간을 이용할 수 있습니다.</p>}
+    {!data && <p role="status" className="py-16 text-muted-foreground">책장을 여는 중…</p>}
+    {data && !election && <section className="border-t border-border py-16"><h2 className="text-xl font-semibold">아직 6기 투표가 열리지 않았습니다.</h2>{data.admin && <p className="mt-2 text-sm text-muted-foreground">상단 설정에서 투표를 만들 수 있습니다.</p>}</section>}
+    {data && election && !data.member && !data.admin && <p className="border-t border-border py-16">6기 참여자로 지정된 회원만 이 공간을 이용할 수 있습니다.</p>}
     {data && election && (data.member || data.admin) && <nav aria-label="6기 투표 화면" className="mb-5 flex shrink-0 items-center gap-1 border-b border-border">
-      <button type="button" aria-current={view === "board" ? "page" : undefined} onClick={() => goToView("board")} className={`border-b-2 px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === "board" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>후보 책장</button>
-      {(election.status === "voting" || election.status === "runoff") && <button type="button" aria-current={view === "vote" ? "page" : undefined} onClick={() => goToView("vote")} className={`border-b-2 px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === "vote" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>투표하기</button>}
-      {(election.status === "closed" || election.status === "final") && <button type="button" aria-current={view === "results" ? "page" : undefined} onClick={() => goToView("results")} className={`border-b-2 px-4 py-3 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring ${view === "results" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>결과 보기</button>}
+      <button type="button" aria-current={view === "board" ? "page" : undefined} onClick={() => goToView("board")} className={`border-b-2 px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${view === "board" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>후보 책장</button>
+      {(election.status === "voting" || election.status === "runoff") && <button type="button" aria-current={view === "vote" ? "page" : undefined} onClick={() => goToView("vote")} className={`border-b-2 px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${view === "vote" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>투표하기</button>}
+      {(election.status === "closed" || election.status === "final") && <button type="button" aria-current={view === "results" ? "page" : undefined} onClick={() => goToView("results")} className={`border-b-2 px-4 py-3 text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring ${view === "results" ? "border-primary text-foreground" : "border-transparent text-muted-foreground hover:text-foreground"}`}>결과 보기</button>}
       <span className="ml-auto hidden text-xs text-muted-foreground sm:inline">{election.status === "setup" ? "발제 진행 중" : election.status === "voting" ? "본투표 진행 중" : election.status === "runoff" ? "결선 진행 중" : election.status === "closed" ? "결선 준비 중" : "결과 공개 중"}</span>
     </nav>}
     {data && election && (data.member || data.admin) && view === "board" && <div className={`grid min-h-0 flex-1 items-stretch gap-6 overflow-y-auto xl:overflow-hidden ${data.member ? "xl:grid-cols-[minmax(0,1fr)_310px]" : ""}`}>
       <div className="flex min-h-0 min-w-0 flex-col gap-6 xl:overflow-y-auto">
 
         <section className="relative flex min-h-[300px] flex-1 flex-col">
-          {data.member && <button type="button" aria-label="자유 스티커 추가" title="자유 스티커 추가" className="absolute right-4 top-4 z-20 flex size-9 items-center justify-center rounded-lg border border-border bg-card text-primary shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(event) => openNoteComposer("", event.currentTarget)}><StickyNote className="size-5" aria-hidden="true" /></button>}
-          <div ref={canvasRef} className="relative min-h-0 flex-1 overflow-auto rounded-xl border border-border bg-[radial-gradient(circle_at_center,hsl(var(--border))_1px,transparent_1px)] bg-[length:22px_22px] bg-card shadow-sm"><div className="relative min-h-[1100px] min-w-[2000px] p-5">
-            {GENRES.map((genre, index) => <div key={genre} className="pointer-events-none absolute top-5 rounded-lg border border-dashed border-border bg-background/70 px-4 py-2 text-sm font-semibold" style={{ left: 20 + index * 380, width: 320 }}>{genre}</div>)}
+          {data.member && <button type="button" aria-label="자유 스티커 추가" title="자유 스티커 추가" className="absolute bottom-4 right-4 z-20 flex size-9 items-center justify-center rounded-lg border border-border bg-card text-primary shadow-sm hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(event) => openNoteComposer("", event.currentTarget)}><StickyNote className="size-5" aria-hidden="true" /></button>}
+          <div ref={canvasRef} className="relative min-h-0 flex-1 overflow-auto rounded-lg border border-border bg-secondary"><div className="relative min-h-[1100px] min-w-[2000px] p-5">
+            {GENRES.map((genre, index) => <div key={genre} className="pointer-events-none absolute inset-y-0 border-border pl-4 pt-4 not-first:border-l" style={{ left: 4 + index * 380, width: 380 }}><span className="text-xl font-semibold">{genre}</span><span className="ml-2 text-sm tabular-nums text-muted-foreground">{candidates.filter((item) => item.representative_genre === genre).length}권</span></div>)}
+            {candidates.length === 0 && <p className="absolute left-5 top-[72px] max-w-72 text-sm text-muted-foreground">아직 발제된 책이 없습니다. 발제를 등록하면 분야별로 이곳에 놓입니다.</p>}
             {candidates.map((item) => {
               const pos = localPositions[`candidate:${item.id}`] ?? item;
               const owners = nominations.filter((nomination) => nomination.candidate_id === item.id).map((nomination) => nomination.user_id);
               const backgroundColor = owners.length === 1 ? data.nominatorColors?.[owners[0]] ?? "#ffffff" : "#ffffff";
-              const cover = item.thumbnail_url
-                ? <Image src={item.thumbnail_url} alt="" width={64} height={96} unoptimized className="h-24 w-16 shrink-0 rounded object-cover" />
-                : <div className="flex h-24 w-16 shrink-0 items-center justify-center rounded bg-muted text-xl">📖</div>;
-              return <article key={item.id} className="absolute w-[220px] rounded-lg border border-border px-3 pb-3 pt-7 shadow-md" style={{ left: 20 + pos.x, top: 72 + pos.y, backgroundColor }}>
-                <button type="button" aria-label={`${item.title} 드래그`} className="absolute right-1 top-1 flex size-5 cursor-grab items-center justify-center rounded text-xs text-muted-foreground touch-none hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing" onPointerDown={(event) => startDrag(event, "candidate", item.id, item.x, item.y)} onPointerMove={moveDrag} onPointerUp={endDrag}>⋮⋮</button>
+              const cover = <BookThumb url={item.thumbnail_url} />;
+              return <article key={item.id} className={cn("absolute w-[220px] rounded-md px-3 pb-2 pt-8 shadow-sm ring-1 ring-foreground/10", localPositions[`candidate:${item.id}`] && "z-10 ring-foreground/30")} style={{ left: 20 + pos.x, top: 72 + pos.y, backgroundColor }}>
+                <button type="button" aria-label={`${item.title} 드래그`} className="absolute right-1 top-1 flex size-6 cursor-grab items-center justify-center rounded-sm text-foreground/60 touch-none hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing" onPointerDown={(event) => startDrag(event, "candidate", item.id, item.x, item.y)} onPointerMove={moveDrag} onPointerUp={endDrag}><GripVertical className="size-4" aria-hidden="true" /></button>
                 <div className="flex gap-3">
                   {item.book_url ? <a href={item.book_url} target="_blank" rel="noopener noreferrer" aria-label={`${item.title} 책 정보`} className="shrink-0 rounded focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{cover}</a> : cover}
-                  <div className="min-w-0"><h3 className="line-clamp-2 text-sm font-semibold">{item.title}</h3><p className="mt-1 text-xs text-muted-foreground">{item.author}</p><p className="mt-2 text-xs text-primary">{item.representative_genre}</p></div>
+                  <div className="min-w-0"><h3 className="line-clamp-2 text-sm font-semibold">{item.title}</h3><p className="mt-1 text-xs text-foreground/70">{item.author}</p></div>
                 </div>
-                <p className="mt-2 line-clamp-3 text-xs text-muted-foreground">{nominations.filter((nomination) => nomination.candidate_id === item.id).map((nomination) => nomination.reason).join(" · ")}</p>
-                {data.member && <button type="button" aria-label={`${item.title}에 메모 남기기`} title="메모 남기기" className="mt-2 flex size-7 items-center justify-center rounded text-primary hover:bg-black/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(event) => openNoteComposer(item.id, event.currentTarget)}><MessageSquarePlus className="size-4" aria-hidden="true" /></button>}
+                <p className="mt-3 line-clamp-3 text-xs leading-relaxed text-foreground/80">{nominations.filter((nomination) => nomination.candidate_id === item.id).map((nomination) => nomination.reason).join(" · ")}</p>
+                {data.member && <button type="button" aria-label={`${item.title}에 메모 남기기`} title="메모 남기기" className="mt-2 flex size-7 items-center justify-center rounded text-primary hover:bg-foreground/5 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" onClick={(event) => openNoteComposer(item.id, event.currentTarget)}><MessageSquarePlus className="size-4" aria-hidden="true" /></button>}
               </article>;
             })}
-            {notes.map((item) => { const candidate = candidates.find((book) => book.id === item.candidate_id); const movedBook = candidate ? localPositions[`candidate:${candidate.id}`] : null; const pos = localPositions[`note:${item.id}`] ?? { x: item.x + (movedBook && candidate ? movedBook.x - candidate.x : 0), y: item.y + (movedBook && candidate ? movedBook.y - candidate.y : 0) }; return <div key={item.id} className="absolute w-[150px] rounded-md bg-amber-100 p-2 text-sm text-amber-950 shadow-md" style={{ left: 20 + pos.x, top: 72 + pos.y }}><button type="button" aria-label="메모 이동" className="absolute right-1 top-1 flex size-5 cursor-grab items-center justify-center rounded text-xs text-amber-800 touch-none hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800 active:cursor-grabbing" onPointerDown={(event) => startDrag(event, "note", item.id, item.x, item.y)} onPointerMove={moveDrag} onPointerUp={endDrag}>⋮⋮</button>{item.user_id === data.userId && <button type="button" aria-label="메모 삭제" className="absolute right-7 top-1 flex size-5 items-center justify-center rounded text-amber-800 hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800" onClick={() => deleteNote(item.id)}><Trash2 className="size-3" /></button>}<p className={`whitespace-pre-wrap break-words ${item.user_id === data.userId ? "pr-10" : "pr-4"}`}>{item.body}</p>{item.candidate_id && <p className="mt-1 break-words text-xs text-amber-800">↳ {candidates.find((c) => c.id === item.candidate_id)?.title}</p>}</div>; })}
+            {notes.map((item) => { const candidate = candidates.find((book) => book.id === item.candidate_id); const movedBook = candidate ? localPositions[`candidate:${candidate.id}`] : null; const pos = localPositions[`note:${item.id}`] ?? { x: item.x + (movedBook && candidate ? movedBook.x - candidate.x : 0), y: item.y + (movedBook && candidate ? movedBook.y - candidate.y : 0) }; return <div key={item.id} className="absolute w-[150px] rounded-sm bg-amber-100 p-2 text-sm text-amber-950 shadow-sm" style={{ left: 20 + pos.x, top: 72 + pos.y }}><button type="button" aria-label="메모 이동" className="absolute right-1 top-1 flex size-5 cursor-grab items-center justify-center rounded text-xs text-amber-800 touch-none hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800 active:cursor-grabbing" onPointerDown={(event) => startDrag(event, "note", item.id, item.x, item.y)} onPointerMove={moveDrag} onPointerUp={endDrag}><GripVertical className="size-4" aria-hidden="true" /></button>{item.user_id === data.userId && <button type="button" aria-label="메모 삭제" className="absolute right-7 top-1 flex size-5 items-center justify-center rounded text-amber-800 hover:bg-amber-200 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-amber-800" onClick={() => deleteNote(item.id)}><Trash2 className="size-3" /></button>}<p className={`whitespace-pre-wrap break-words ${item.user_id === data.userId ? "pr-10" : "pr-4"}`}>{item.body}</p>{item.candidate_id && <p className="mt-1 break-words text-xs text-amber-800">{candidates.find((c) => c.id === item.candidate_id)?.title}</p>}</div>; })}
           </div></div>
         </section>
       </div>
       {data.member && <aside className="min-h-0 space-y-5 xl:overflow-y-auto">
-        {data.member && <section className="rounded-xl border border-border bg-card p-5">
-          <h2 className="font-semibold">내 발제</h2>
+        {data.member && <section className="border-t border-border pt-4 xl:border-l xl:border-t-0 xl:pl-6 xl:pt-0">
+          <h2 className="text-xl font-semibold">내 발제</h2>
           <p className="mt-1 text-xs text-muted-foreground">서로 다른 분야에서 최대 3권 · 현재 {myNominations.length}권</p>
           {myNominations.length === 0 && <p className="mt-3 text-sm text-muted-foreground">아직 발제한 책이 없습니다.</p>}
-          <div className="mt-3 space-y-2">{myNominations.map((item) => {
+          <div className="mt-4 divide-y divide-border">{myNominations.map((item) => {
             const candidate = candidates.find((book) => book.id === item.candidate_id);
             if (!candidate) return null;
-            return <div key={item.candidate_id} className="rounded-md border border-border p-2">
-              <div className="flex gap-2">{candidate.thumbnail_url ? <Image src={candidate.thumbnail_url} alt="" width={36} height={52} unoptimized className="h-[52px] w-9 shrink-0 rounded object-cover" /> : <span className="flex h-[52px] w-9 shrink-0 items-center justify-center rounded bg-muted text-xs">책</span>}<div className="min-w-0"><p className="truncate text-sm font-medium">{candidate.title}</p><p className="text-xs text-muted-foreground">{item.genre} · {candidate.author}</p></div></div>
+            return <div key={item.candidate_id} className="py-4">
+              <div className="flex gap-3"><BookThumb url={candidate.thumbnail_url} className="w-12" /><div className="min-w-0"><p className="truncate text-sm font-medium">{candidate.title}</p><p className="text-xs text-muted-foreground">{item.genre} · {candidate.author}</p></div></div>
               <p className="mt-2 whitespace-pre-wrap break-words text-xs text-muted-foreground">{item.reason}</p>
               {canEditNomination && <div className="mt-2 flex gap-3 text-xs"><button type="button" className="text-primary hover:underline" onClick={() => { setEditingCandidateId(item.candidate_id); setBook({ title: candidate.title, author: candidate.author, genre: item.genre, reason: item.reason, thumbnailUrl: candidate.thumbnail_url ?? "", bookUrl: candidate.book_url ?? "" }); setNominationOpen(true); }}>수정</button><button type="button" className="text-destructive hover:underline" onClick={() => deleteNomination(item.candidate_id, candidate.title)}>삭제</button></div>}
             </div>;
@@ -258,7 +259,7 @@ export function CohortVoteView() {
         </section>}
       </aside>}
     </div>}
-    {data && election && (data.member || data.admin) && view === "vote" && (election.status === "voting" || election.status === "runoff") && <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 pb-3"><CohortBallotPanel books={candidates} nominations={nominations} round={round ?? null} draft={draft} ballot={data.ballot ?? []} turnout={data.turnout ?? 0} membersCount={data.membersCount ?? 0} busy={busy} canVote={Boolean(canVote)} onToggle={toggle} onSubmit={async () => { if (await send("vote", { candidateIds: draft })) toast.success("투표가 저장되었습니다."); }} /></div>}
+    {data && election && (data.member || data.admin) && view === "vote" && (election.status === "voting" || election.status === "runoff") && <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1"><CohortBallotPanel books={candidates} nominations={nominations} round={round ?? null} draft={draft} ballot={data.ballot ?? []} turnout={data.turnout ?? 0} membersCount={data.membersCount ?? 0} busy={busy} canVote={Boolean(canVote)} onToggle={toggle} onSubmit={async () => { if (await send("vote", { candidateIds: draft })) toast.success("투표가 저장되었습니다."); }} /></div>}
     {data && election && (data.member || data.admin) && view === "results" && (election.status === "closed" || election.status === "final") && <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1"><CohortResultsPanel status={election.status} books={candidates} cutoffCandidates={data.cutoffCandidates ?? []} revealedGroups={data.revealedGroups ?? []} revealable={Boolean(data.revealable)} scheduleRegistered={Boolean(election.schedule_registered_at)} selectedCount={selected.length} admin={data.admin} busy={busy} onStartRunoff={() => void send("startRunoff")} onReveal={() => void send("reveal")} onSchedule={() => setScheduleOpen(true)} /></div>}
     <Dialog open={nominationOpen} onOpenChange={setNominationOpen}>
       <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-lg">
