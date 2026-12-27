@@ -13,6 +13,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { BookThumb } from "@/features/book-stage/BookThumb";
 import { cn } from "@/lib/utils";
 import { GENRES } from "./lib";
+import { CohortResetSection } from "./CohortResetSection";
 import { KakaoBookPicker } from "./KakaoBookPicker";
 import { CohortBallotPanel, CohortResultsPanel } from "./CohortVotePanels";
 import { createClient } from "@supabase/client";
@@ -39,7 +40,7 @@ export function CohortVoteView() {
   const [scheduleDates, setScheduleDates] = useState<Record<string, string>>({});
   const [place, setPlace] = useState("");
   const [localPositions, setLocalPositions] = useState<Record<string, { x: number; y: number }>>({});
-  const roundRef = useRef<number | null>(null);
+  const roundRef = useRef<string | null>(null);
   const previousStatus = useRef<string | null>(null);
   const lastLoadError = useRef("");
   const canvasRef = useRef<HTMLDivElement>(null);
@@ -54,8 +55,10 @@ export function CohortVoteView() {
       if (!res.ok) throw new Error(next.message || "정보를 불러오지 못했습니다.");
       setData(next);
       lastLoadError.current = "";
-      if (next.election && roundRef.current !== next.election.current_round) {
-        roundRef.current = next.election.current_round;
+      // 초기화 뒤 새로 만든 투표도 0회차에서 시작하므로 투표 id까지 함께 비교한다.
+      const roundKey = next.election ? `${next.election.id}:${next.election.current_round}` : null;
+      if (next.election && roundRef.current !== roundKey) {
+        roundRef.current = roundKey;
         setDraft(next.ballot ?? []);
       }
     } catch (cause) {
@@ -109,6 +112,12 @@ export function CohortVoteView() {
   async function runAdminAction(action: string, confirmation?: string) {
     if (confirmation && !window.confirm(confirmation)) return;
     if (await send(action)) setSettingsOpen(false);
+  }
+  async function resetElection(electionId: string) {
+    if (!await send("reset", { electionId })) return;
+    setSettingsOpen(false);
+    setEditingCandidateId(null);
+    toast.success("6기 투표를 초기화했습니다.");
   }
   async function saveNomination() {
     const saved = await send(editingCandidateId ? "updateNomination" : "nominate", { ...book, candidateId: editingCandidateId });
@@ -292,6 +301,7 @@ export function CohortVoteView() {
         </div>}
         {data?.admin && (election?.status === "voting" || election?.status === "runoff") && <div className="space-y-5 py-2"><div className="rounded-lg bg-muted p-4"><p className="text-sm text-muted-foreground">실시간 참여 현황</p><p className="mt-1 text-xl font-semibold tabular-nums">{data.turnout ?? 0}/{data.membersCount ?? 0}명 완료</p></div>{data.participation && <details className="rounded-lg border border-border p-4 text-sm"><summary className="cursor-pointer font-medium">회원별 제출 여부 확인</summary><ul className="mt-3 space-y-2">{data.participation.map((item) => <li key={item.userId} className="flex justify-between gap-3"><span>{data.users?.find((user) => user.id === item.userId)?.nickname ?? "회원"}</span><span className="text-muted-foreground">{item.voted ? "제출" : "대기"}</span></li>)}</ul></details>}<Button type="button" className="w-full" variant="outline" disabled={busy} onClick={() => void runAdminAction(election.status === "voting" ? "close" : "closeRunoff", "투표를 종료할까요? 종료 후에는 회원이 선택을 수정할 수 없습니다.")}>{election.status === "voting" ? "본투표 종료" : "결선 종료"}</Button></div>}
         {data?.admin && (election?.status === "closed" || election?.status === "final") && <div className="space-y-4 py-2"><p className="text-sm leading-6 text-muted-foreground">{election.status === "closed" ? "동점 후보의 결선 투표가 필요합니다." : "결과 화면에서 순위를 공개하고 선정 도서의 일정을 등록할 수 있습니다."}</p><Button type="button" onClick={() => { setSettingsOpen(false); goToView("results"); }}>결과 화면 보기</Button></div>}
+        {data?.admin && election && <CohortResetSection scheduleRegistered={Boolean(election.schedule_registered_at)} busy={busy} onReset={() => void resetElection(election.id)} />}
       </DialogContent>
     </Dialog>
     <Dialog open={scheduleOpen} onOpenChange={setScheduleOpen}>

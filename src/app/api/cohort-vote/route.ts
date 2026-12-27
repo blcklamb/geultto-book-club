@@ -85,6 +85,16 @@ export async function POST(request: NextRequest) {
       if (error) throw error;
       return NextResponse.json({ ok: true });
     }
+    if (action === "reset" && admin) {
+      if (str(body.electionId) !== electionId) return fail("투표가 이미 바뀌었습니다. 화면을 새로고침한 뒤 다시 확인해 주세요.", 409);
+      if (election.schedule_registered_at) return fail("모임 일정이 등록되어 초기화할 수 없습니다.", 409);
+      const { error } = await db.rpc("reset_cohort_vote", { p_election_id: electionId });
+      if (error) {
+        console.error("cohort vote reset", error);
+        return fail("투표를 초기화하지 못했습니다. 현재 상태를 확인한 뒤 다시 시도해 주세요.", 409);
+      }
+      return NextResponse.json({ ok: true });
+    }
     if (action === "startVote" && admin && election.status === "setup") {
       const { error } = await db.rpc("start_cohort_vote", { p_election_id: electionId });
       if (error) return fail("후보 6권 이상과 참여자 1명 이상이 준비되어야 투표를 시작할 수 있습니다.", 409);

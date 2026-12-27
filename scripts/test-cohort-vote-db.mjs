@@ -104,6 +104,32 @@ denied = false;
 try { await db.query("select public.delete_cohort_nomination($1,$2,$3)", [editElection, outsider, shared]); } catch { denied = true; }
 check(denied, "nomination edits must stop after voting starts");
 
+await db.exec(fs.readFileSync(root + "/supabase/migrations/202612120700_cohort_vote_reset.sql", "utf8"));
+const electionTables = ["cohort_election_members", "cohort_book_cart", "cohort_book_candidates", "cohort_book_nominations", "cohort_nominator_colors", "cohort_canvas_notes", "cohort_vote_rounds", "cohort_vote_ballots"];
+const countRows = async (table, id) => (await db.query(`select count(*)::int as count from public.${table} where election_id=$1`, [id])).rows[0].count;
+await db.query("insert into public.cohort_book_cart(election_id,user_id,book_key,title,author) values($1,$2,'cart','담은 책','저자')", [editElection, member]);
+await db.query("insert into public.cohort_vote_rounds(election_id,round,seats,candidate_ids) values($1,0,1,$2)", [editElection, [shared]]);
+await db.query("select public.submit_cohort_ballot($1,0,'anonymous-reset',$2)", [editElection, [shared]]);
+for (const table of electionTables) check(await countRows(table, editElection) > 0, `${table} must have data before reset`);
+const keptNominations = await countRows("cohort_book_nominations", election);
+for (const role of ["authenticated", "anon"]) {
+  denied = false;
+  await db.exec(`set role ${role}`);
+  try { await db.query("select public.reset_cohort_vote($1)", [editElection]); } catch { denied = true; }
+  await db.exec("reset role");
+  check(denied, `${role} must not reset voting directly`);
+}
+await db.query("select public.reset_cohort_vote($1)", [editElection]);
+check((await db.query("select id from public.cohort_elections where id=$1", [editElection])).rows.length === 0, "reset must remove the election");
+for (const table of electionTables) check(await countRows(table, editElection) === 0, `reset must clear ${table}`);
+check(await countRows("cohort_book_nominations", election) === keptNominations && keptNominations > 0, "reset must not touch another election");
+check((await db.query("select id from public.users")).rows.length === 2, "reset must keep user accounts");
+await db.query("insert into public.cohort_elections(cohort) values(7)");
+check((await db.query("select status from public.cohort_elections where cohort=7")).rows[0].status === "setup", "a new election must be creatable after reset");
+denied = false;
+try { await db.query("select public.reset_cohort_vote($1)", [editElection]); } catch { denied = true; }
+check(denied, "resetting an already removed election must fail");
+
 check((await db.query("select status from public.cohort_elections where id=$1", [election])).rows[0].status === "setup", "nominations must remain open before manual start");
 await db.query("select public.start_cohort_vote($1)", [election]);
 check((await db.query("select vote_starts_at from public.cohort_elections where id=$1", [election])).rows[0].vote_starts_at !== null, "manual start must record actual opening time");
@@ -137,5 +163,9 @@ check((await db.query("select id from public.schedules where cohort=6")).rows.le
 denied = false;
 try { await db.query("select public.register_cohort_schedules($1,$2,$3,'지난 모임 장소')", [election, result.selected_ids, dates]); } catch { denied = true; }
 check(denied, "schedule registration must be idempotent");
-console.log("PASS: 6기 RLS, 발제 제한, 책·메모 동반 이동, 익명 투표, 결선, 일정 일괄 등록");
+denied = false;
+try { await db.query("select public.reset_cohort_vote($1)", [election]); } catch { denied = true; }
+check(denied, "reset must be blocked after schedules are registered");
+check((await db.query("select id from public.schedules where cohort=6")).rows.length === 6 && await countRows("cohort_vote_ballots", election) > 0, "blocked reset must keep schedules and ballots");
+console.log("PASS: 6기 RLS, 발제 제한, 책·메모 동반 이동, 익명 투표, 결선, 일정 일괄 등록, 초기화");
 await db.close();

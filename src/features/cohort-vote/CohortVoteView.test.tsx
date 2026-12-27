@@ -146,4 +146,61 @@ describe("CohortVoteView notes", () => {
     await user.click(screen.getByRole("button", { name: "선택한 책 투표하기" }));
     await waitFor(() => expect(posted).toContainEqual({ action: "vote", candidateIds: books.slice(0, 6).map((book) => book.id) }));
   });
+
+  describe("reset", () => {
+    const electionId = "22222222-2222-4222-8222-222222222222";
+    const makeData = (overrides: Record<string, unknown> = {}, admin = true) => ({
+      election: { id: electionId, status: "voting", nomination_deadline: "2020-01-01T01:00:00Z", vote_starts_at: "2020-01-01T01:00:00Z", current_round: 0, selected_ids: [], schedule_registered_at: null, ...overrides },
+      userId: "33333333-3333-4333-8333-333333333333", admin, member: true, membersCount: 1, turnout: 0, memberIds: [], users: [],
+      candidates: [], nominations: [], notes: [], cart: [], ballot: [], activeRound: null,
+    });
+
+    it("requires typing the confirmation word, then sends the election being viewed and returns to the empty state", async () => {
+      let removed = false;
+      const posted: Array<Record<string, unknown>> = [];
+      vi.stubGlobal("fetch", vi.fn(async (_input: string, options?: RequestInit) => {
+        if (options?.method === "POST") {
+          posted.push(JSON.parse(String(options.body)) as Record<string, unknown>);
+          removed = true;
+          return { ok: true, json: async () => ({ ok: true }) };
+        }
+        return { ok: true, json: async () => removed ? { election: null, admin: true, member: false, users: [] } : makeData() };
+      }));
+      const user = userEvent.setup();
+      render(<CohortVoteView />);
+      await user.click(await screen.findByRole("button", { name: "운영 설정" }));
+      const button = screen.getByRole("button", { name: "6기 투표 초기화" });
+      expect(button).toBeDisabled();
+      await user.type(screen.getByRole("textbox", { name: /초기화.*입력/ }), "초기");
+      expect(button).toBeDisabled();
+      await user.type(screen.getByRole("textbox", { name: /초기화.*입력/ }), "화");
+      await user.click(button);
+      expect(posted).toEqual([{ action: "reset", electionId }]);
+      expect(await screen.findByRole("heading", { name: "아직 6기 투표가 열리지 않았습니다." })).toBeInTheDocument();
+      expect(screen.queryByRole("dialog", { name: "운영 설정" })).not.toBeInTheDocument();
+    });
+
+    it("explains why reset is unavailable once schedules are registered", async () => {
+      vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => makeData({ status: "final", schedule_registered_at: "2026-12-20T00:00:00Z" }) })));
+      const user = userEvent.setup();
+      render(<CohortVoteView />);
+      await user.click(await screen.findByRole("button", { name: "운영 설정" }));
+      expect(screen.getByText("모임 일정이 등록되어 초기화할 수 없습니다.")).toBeInTheDocument();
+      expect(screen.queryByRole("button", { name: "6기 투표 초기화" })).not.toBeInTheDocument();
+    });
+
+    it("does not carry a selection over to the election created after a reset", async () => {
+      const books = (prefix: string) => Array.from({ length: 6 }, (_, index) => ({ id: `${prefix}-${index}`, title: `${prefix} 책 ${index}`, author: "저자", thumbnail_url: null, book_url: null, representative_genre: "인문", x: 0, y: 0 }));
+      const voting = (id: string, prefix: string) => ({ ...makeData({ id }, false), candidates: books(prefix), activeRound: { round: 0, seats: 6, candidate_ids: books(prefix).map((book) => book.id) } });
+      let current = voting(electionId, "이전");
+      vi.stubGlobal("fetch", vi.fn(async () => ({ ok: true, json: async () => current })));
+      const user = userEvent.setup();
+      render(<CohortVoteView />);
+      await user.click(await screen.findByRole("checkbox", { name: "이전 책 0 선택" }));
+      expect(screen.getByText("1/6권 선택")).toBeInTheDocument();
+      current = voting("44444444-4444-4444-8444-444444444444", "새");
+      expect(await screen.findByRole("checkbox", { name: "새 책 0 선택" }, { timeout: 4000 })).not.toBeChecked();
+      expect(screen.getByText("0/6권 선택")).toBeInTheDocument();
+    });
+  });
 });
