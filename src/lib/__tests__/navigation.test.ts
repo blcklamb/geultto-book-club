@@ -26,6 +26,8 @@ describe("navigation", () => {
     expect(getVisibleNavItems(true).map((item) => item.label)).toEqual([
       "일정",
       "여름 팔레트",
+      "연말 결산",
+      "6기 도서 투표",
       "독후감",
       "인상 깊은 구절",
       "토론",

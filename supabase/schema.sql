@@ -271,6 +271,43 @@ CREATE TABLE IF NOT EXISTS public.summer_palette_boards (
   updated_at timestamptz NOT NULL DEFAULT timezone('utc', now())
 );
 
+CREATE TABLE IF NOT EXISTS public.reading_log_books (
+  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  title text NOT NULL CHECK (length(trim(title)) BETWEEN 1 AND 200),
+  author text,
+  genre text,
+  finished_on date NOT NULL,
+  rating smallint CHECK (rating BETWEEN 1 AND 5),
+  one_line_review text CHECK (char_length(one_line_review) <= 200),
+  isbn text,
+  publisher text,
+  thumbnail_url text,
+  book_url text,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE INDEX IF NOT EXISTS reading_log_books_user_finished_idx ON public.reading_log_books(user_id, finished_on);
+
+CREATE TABLE IF NOT EXISTS public.year_in_review_recommendations (
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  year integer NOT NULL CHECK (year BETWEEN 2000 AND 2100),
+  recommendations jsonb NOT NULL,
+  source_hash text NOT NULL,
+  model text NOT NULL,
+  generation_count integer NOT NULL DEFAULT 1 CHECK (generation_count >= 1),
+  generated_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, year)
+);
+
+CREATE TABLE IF NOT EXISTS public.year_in_review_generation_claims (
+  user_id uuid NOT NULL REFERENCES public.users(id) ON DELETE CASCADE,
+  year integer NOT NULL CHECK (year BETWEEN 2000 AND 2100),
+  token uuid NOT NULL,
+  claimed_at timestamptz NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, year)
+);
+
 -- Row Level Security policies (conceptual)
 ALTER TABLE public.users ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.user_profiles ENABLE ROW LEVEL SECURITY;
@@ -298,6 +335,35 @@ ALTER TABLE public.review_comment_reply_reactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.topic_comment_reply_reactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.point_transactions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.summer_palette_boards ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.reading_log_books ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.year_in_review_recommendations ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.year_in_review_generation_claims ENABLE ROW LEVEL SECURITY;
+
+CREATE OR REPLACE FUNCTION public.year_review_is_approved_member(member_id uuid)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path = '' AS $$
+  SELECT EXISTS (SELECT 1 FROM public.users WHERE id = member_id AND role IN ('member', 'admin') AND NOT is_deactivated);
+$$;
+REVOKE ALL ON FUNCTION public.year_review_is_approved_member(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION public.year_review_is_approved_member(uuid) TO authenticated;
+
+CREATE POLICY "Approved members read reading logs" ON public.reading_log_books FOR SELECT TO authenticated USING (
+  public.year_review_is_approved_member((SELECT auth.uid())) AND public.year_review_is_approved_member(user_id)
+);
+CREATE POLICY "Approved members add own reading logs" ON public.reading_log_books FOR INSERT TO authenticated WITH CHECK (
+  user_id = (SELECT auth.uid()) AND public.year_review_is_approved_member((SELECT auth.uid()))
+);
+CREATE POLICY "Approved members edit own reading logs" ON public.reading_log_books FOR UPDATE TO authenticated
+  USING (user_id = (SELECT auth.uid()) AND public.year_review_is_approved_member((SELECT auth.uid())))
+  WITH CHECK (user_id = (SELECT auth.uid()) AND public.year_review_is_approved_member((SELECT auth.uid())));
+CREATE POLICY "Approved members delete own reading logs" ON public.reading_log_books FOR DELETE TO authenticated USING (user_id = (SELECT auth.uid()) AND public.year_review_is_approved_member((SELECT auth.uid())));
+CREATE POLICY "Approved members read recommendations" ON public.year_in_review_recommendations FOR SELECT TO authenticated USING (
+  public.year_review_is_approved_member((SELECT auth.uid())) AND public.year_review_is_approved_member(user_id)
+);
+GRANT SELECT, INSERT, UPDATE, DELETE ON public.reading_log_books TO authenticated;
+GRANT SELECT ON public.year_in_review_recommendations TO authenticated;
+GRANT SELECT ON public.reading_log_books TO service_role;
+GRANT SELECT, INSERT, UPDATE ON public.year_in_review_recommendations TO service_role;
+GRANT SELECT, INSERT, DELETE ON public.year_in_review_generation_claims TO service_role;
 
 CREATE POLICY "Users can select their own profile"
   ON public.users FOR SELECT

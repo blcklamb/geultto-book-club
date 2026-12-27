@@ -95,6 +95,42 @@ export interface Database {
           },
         ];
       };
+      reading_log_books: {
+        Row: {
+          id: string; user_id: string; title: string; author: string | null;
+          genre: string | null; finished_on: string; rating: number | null;
+          one_line_review: string | null; isbn: string | null; publisher: string | null;
+          thumbnail_url: string | null; book_url: string | null;
+          created_at: string; updated_at: string;
+        };
+        Insert: {
+          id?: string; user_id: string; title: string; author?: string | null;
+          genre?: string | null; finished_on: string; rating?: number | null;
+          one_line_review?: string | null; isbn?: string | null; publisher?: string | null;
+          thumbnail_url?: string | null; book_url?: string | null;
+          created_at?: string; updated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["reading_log_books"]["Insert"]>;
+        Relationships: [{ foreignKeyName: "reading_log_books_user_id_fkey"; columns: ["user_id"]; referencedRelation: "users"; referencedColumns: ["id"] }];
+      };
+      year_in_review_recommendations: {
+        Row: {
+          user_id: string; year: number; recommendations: Json; source_hash: string;
+          model: string; generation_count: number; generated_at: string;
+        };
+        Insert: {
+          user_id: string; year: number; recommendations: Json; source_hash: string;
+          model: string; generation_count?: number; generated_at?: string;
+        };
+        Update: Partial<Database["public"]["Tables"]["year_in_review_recommendations"]["Insert"]>;
+        Relationships: [{ foreignKeyName: "year_in_review_recommendations_user_id_fkey"; columns: ["user_id"]; referencedRelation: "users"; referencedColumns: ["id"] }];
+      };
+      year_in_review_generation_claims: {
+        Row: { user_id: string; year: number; token: string; claimed_at: string };
+        Insert: { user_id: string; year: number; token: string; claimed_at?: string };
+        Update: Partial<Database["public"]["Tables"]["year_in_review_generation_claims"]["Insert"]>;
+        Relationships: [{ foreignKeyName: "year_in_review_generation_claims_user_id_fkey"; columns: ["user_id"]; referencedRelation: "users"; referencedColumns: ["id"] }];
+      };
       schedules: {
         Row: {
           id: string;
